@@ -9,6 +9,7 @@ import '../screens/processes/processes.dart';
 import '../screens/projects/projects.dart';
 import '../screens/tasks/tasks.dart';
 import '../screens/reports/reports.dart';
+import '../screens/settings/settings.dart';
 
 class Routes {
   static const String splash = '/';
@@ -21,6 +22,7 @@ class Routes {
   static const String projects = '/projects';
   static const String tasks = '/tasks';
   static const String reports = '/reports';
+  static const String settings = '/settings';
 
   static Map<String, WidgetBuilder> getRoutes() {
     return {
@@ -34,6 +36,7 @@ class Routes {
       projects: (context) => const Projects(),
       tasks: (context) => const Tasks(),
       reports: (context) => const Reports(),
+      settings: (context) => const Settings(),
     };
   }
 }

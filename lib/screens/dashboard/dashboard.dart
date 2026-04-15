@@ -30,6 +30,7 @@ class _DashboardState extends State<Dashboard> {
     const Projects(),
     const Tasks(),
     const Reports(),
+    const SizedBox(), // Placeholder for Settings (handled separately)
   ];
 
   @override
@@ -150,10 +151,19 @@ class _DashboardState extends State<Dashboard> {
           const SizedBox(width: 8),
         ],
       ),
-      body: _screens[_index],
+      body: _index == 5 
+          ? const SizedBox() // Settings will be navigated to separately
+          : _screens[_index],
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _index,
-        onTap: (i) => setState(() => _index = i),
+        currentIndex: _index == 5 ? 0 : _index, // Don't highlight settings in nav
+        onTap: (i) {
+          if (i == 5) {
+            // Navigate to settings
+            Navigator.pushNamed(context, Routes.settings);
+          } else {
+            setState(() => _index = i);
+          }
+        },
         type: BottomNavigationBarType.fixed,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Home'),
@@ -161,6 +171,7 @@ class _DashboardState extends State<Dashboard> {
           BottomNavigationBarItem(icon: Icon(Icons.folder), label: 'Project'),
           BottomNavigationBarItem(icon: Icon(Icons.task), label: 'Task'),
           BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Report'),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
         ],
       ),
     );
@@ -450,14 +461,34 @@ class _DashboardHomeState extends State<DashboardHome> {
 
   Widget _buildGridView() {
     final filteredProjects = _getFilteredProjects();
+    final screenWidth = MediaQuery.of(context).size.width;
+    
+    // Responsive grid columns based on screen width
+    int crossAxisCount = 2;
+    double childAspectRatio = 1.2;
+    
+    if (screenWidth > 1200) {
+      crossAxisCount = 4;
+      childAspectRatio = 1.3;
+    } else if (screenWidth > 900) {
+      crossAxisCount = 3;
+      childAspectRatio = 1.25;
+    } else if (screenWidth > 600) {
+      crossAxisCount = 2;
+      childAspectRatio = 1.2;
+    } else {
+      crossAxisCount = 1;
+      childAspectRatio = 1.5;
+    }
+    
     return Column(
       children: [
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 1.2,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            childAspectRatio: childAspectRatio,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
           ),
@@ -500,6 +531,9 @@ class _DashboardHomeState extends State<DashboardHome> {
 
   Widget _buildListView() {
     final filteredProjects = _getFilteredProjects();
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 600;
+    
     return Column(
       children: [
         ListView.builder(
@@ -510,81 +544,200 @@ class _DashboardHomeState extends State<DashboardHome> {
             final project = filteredProjects[index];
             final completion = _getCompletion(project);
             final projectName = project['projectName'] ?? 'Unknown';
+            final isSelected = selectedProject?['projectId'] == project['projectId'];
+            final statusColor = _getStatusColor(completion);
+            final statusBgColor = _getStatusBackgroundColor(completion);
+            
+            final padding = isMobile ? 8.0 : 10.0;
+            final iconSize = isMobile ? 16.0 : 18.0;
+            final titleFontSize = isMobile ? 12.0 : 13.0;
 
             return GestureDetector(
               onTap: () {
                 setState(() => selectedProject = project);
                 _navigateToProcessDetail(project);
               },
-              child: Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                elevation: selectedProject?['projectId'] == project['projectId'] ? 8 : 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: selectedProject?['projectId'] == project['projectId']
-                        ? Colors.blue
-                        : Colors.transparent,
-                    width: 2,
-                  ),
+              child: Container(
+                margin: EdgeInsets.only(bottom: isMobile ? 8 : 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: isSelected
+                          ? Colors.blue.withOpacity(0.2)
+                          : Colors.black.withOpacity(0.06),
+                      blurRadius: isSelected ? 10 : 6,
+                      offset: Offset(0, isSelected ? 3 : 1),
+                    ),
+                  ],
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: isSelected
+                          ? Colors.blue.shade300
+                          : Colors.grey.shade200,
+                      width: isSelected ? 2 : 1,
+                    ),
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white,
+                          isSelected ? Colors.blue.shade50 : Colors.grey.shade50,
+                        ],
+                      ),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.all(padding),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              projectName,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                          // Header Row
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: EdgeInsets.all(isMobile ? 5 : 6),
+                                      decoration: BoxDecoration(
+                                        color: statusBgColor,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Icon(
+                                        Icons.folder_outlined,
+                                        size: iconSize,
+                                        color: statusColor,
+                                      ),
+                                    ),
+                                    SizedBox(width: isMobile ? 6 : 8),
+                                    Expanded(
+                                      child: Text(
+                                        projectName,
+                                        style: TextStyle(
+                                          fontSize: titleFontSize,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.3,
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                              SizedBox(width: isMobile ? 3 : 4),
+                              // Status Badge
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: isMobile ? 6 : 8,
+                                  vertical: isMobile ? 3 : 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusBgColor,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: statusColor.withOpacity(0.3),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 4,
+                                      height: 4,
+                                      decoration: BoxDecoration(
+                                        color: statusColor,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    SizedBox(width: isMobile ? 3 : 4),
+                                    Text(
+                                      completion >= 100 ? 'Done' : 'Active',
+                                      style: TextStyle(
+                                        fontSize: isMobile ? 8 : 9,
+                                        fontWeight: FontWeight.w600,
+                                        color: statusColor,
+                                        letterSpacing: 0.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: _getStatusColor(completion).withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              completion >= 100 ? 'Done' : 'Active',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: _getStatusColor(completion),
+                          SizedBox(height: isMobile ? 6 : 8),
+
+                          // Progress Section
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Progress',
+                                style: TextStyle(
+                                  fontSize: isMobile ? 9 : 10,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.grey.shade600,
+                                  letterSpacing: 0.1,
+                                ),
                               ),
+                              Text(
+                                '${completion.toInt()}%',
+                                style: TextStyle(
+                                  fontSize: isMobile ? 11 : 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: isMobile ? 5 : 6),
+
+                          // Modern Progress Bar
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Stack(
+                              children: [
+                                Container(
+                                  height: isMobile ? 6 : 8,
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade200,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                FractionallySizedBox(
+                                  widthFactor: completion / 100,
+                                  child: Container(
+                                    height: isMobile ? 6 : 8,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          statusColor,
+                                          statusColor.withOpacity(0.7),
+                                        ],
+                                        begin: Alignment.centerLeft,
+                                        end: Alignment.centerRight,
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Progress', style: TextStyle(fontSize: 12)),
-                          Text('${completion.toInt()}%', style: const TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(
-                          value: completion / 100,
-                          minHeight: 8,
-                          backgroundColor: Colors.grey.shade300,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            _getStatusColor(completion),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -608,6 +761,13 @@ class _DashboardHomeState extends State<DashboardHome> {
     if (progress >= 75) return Colors.lightGreen;
     if (progress >= 50) return Colors.orange;
     return Colors.red;
+  }
+
+  Color _getStatusBackgroundColor(double progress) {
+    if (progress >= 100) return Colors.green.shade50;
+    if (progress >= 75) return Colors.lightGreen.shade50;
+    if (progress >= 50) return Colors.orange.shade50;
+    return Colors.red.shade50;
   }
 }
 
@@ -663,7 +823,7 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _ProjectCard extends StatelessWidget {
+class _ProjectCard extends StatefulWidget {
   final dynamic project;
   final bool isSelected;
   final VoidCallback onTap;
@@ -674,8 +834,34 @@ class _ProjectCard extends StatelessWidget {
     required this.onTap,
   });
 
+  @override
+  State<_ProjectCard> createState() => _ProjectCardState();
+}
+
+class _ProjectCardState extends State<_ProjectCard> with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 200),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.02).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
   double _getCompletion() {
-    final value = project['completionPercentage'] ?? 0;
+    final value = widget.project['completionPercentage'] ?? 0;
     if (value is double) return value;
     if (value is int) return value.toDouble();
     return 0.0;
@@ -688,82 +874,306 @@ class _ProjectCard extends StatelessWidget {
     return Colors.red;
   }
 
+  Color _getStatusBackgroundColor(double progress) {
+    if (progress >= 100) return Colors.green.shade50;
+    if (progress >= 75) return Colors.lightGreen.shade50;
+    if (progress >= 50) return Colors.orange.shade50;
+    return Colors.red.shade50;
+  }
+
   @override
   Widget build(BuildContext context) {
     final completion = _getCompletion();
-    final projectName = project['projectName'] ?? 'Unknown';
+    final projectName = widget.project['projectName'] ?? 'Unknown';
+    final statusColor = _getStatusColor(completion);
+    final statusBgColor = _getStatusBackgroundColor(completion);
+    
+    // Responsive sizing - compact
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 600;
+    final isTablet = screenWidth >= 600 && screenWidth < 1200;
+    
+    final padding = isMobile ? 8.0 : isTablet ? 10.0 : 12.0;
+    final iconSize = isMobile ? 16.0 : isTablet ? 18.0 : 18.0;
+    final titleFontSize = isMobile ? 12.0 : isTablet ? 13.0 : 14.0;
+    final labelFontSize = isMobile ? 8.0 : isTablet ? 9.0 : 9.0;
+    final valueFontSize = isMobile ? 9.0 : isTablet ? 10.0 : 10.0;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Card(
-        elevation: isSelected ? 8 : 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: isSelected ? Colors.blue : Colors.transparent,
-            width: 2,
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      projectName,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: _getStatusColor(completion).withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      completion >= 100 ? 'Done' : 'Active',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: _getStatusColor(completion),
-                      ),
-                    ),
-                  ),
-                ],
+    return MouseRegion(
+      onEnter: (_) => _animationController.forward(),
+      onExit: (_) => _animationController.reverse(),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: ScaleTransition(
+          scale: _scaleAnimation,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: widget.isSelected
+                      ? Colors.blue.withOpacity(0.3)
+                      : Colors.black.withOpacity(0.08),
+                  blurRadius: widget.isSelected ? 12 : 8,
+                  offset: Offset(0, widget.isSelected ? 4 : 2),
+                ),
+              ],
+            ),
+            child: Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: widget.isSelected
+                      ? Colors.blue.shade300
+                      : Colors.grey.shade200,
+                  width: widget.isSelected ? 2 : 1,
+                ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Progress', style: TextStyle(fontSize: 12)),
-                  Text('${completion.toInt()}%', style: const TextStyle(fontWeight: FontWeight.bold)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: completion / 100,
-                  minHeight: 8,
-                  backgroundColor: Colors.grey.shade300,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    _getStatusColor(completion),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white,
+                      widget.isSelected
+                          ? Colors.blue.shade50
+                          : Colors.grey.shade50,
+                    ],
+                  ),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(padding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Header with Icon and Status Badge
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: EdgeInsets.all(isMobile ? 5 : 6),
+                                  decoration: BoxDecoration(
+                                    color: statusBgColor,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    Icons.folder_outlined,
+                                    size: iconSize,
+                                    color: statusColor,
+                                  ),
+                                ),
+                                SizedBox(width: isMobile ? 6 : 8),
+                                Expanded(
+                                  child: Text(
+                                    projectName,
+                                    style: TextStyle(
+                                      fontSize: titleFontSize,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.3,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(width: isMobile ? 3 : 4),
+                          // Status Badge
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isMobile ? 6 : 8,
+                              vertical: isMobile ? 3 : 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusBgColor,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: statusColor.withOpacity(0.3),
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 4,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: statusColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                SizedBox(width: isMobile ? 3 : 4),
+                                Text(
+                                  completion >= 100 ? 'Done' : 'Active',
+                                  style: TextStyle(
+                                    fontSize: labelFontSize,
+                                    fontWeight: FontWeight.w600,
+                                    color: statusColor,
+                                    letterSpacing: 0.1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: isMobile ? 6 : 8),
+
+                      // Progress Section
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Progress',
+                            style: TextStyle(
+                              fontSize: labelFontSize - 1,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey.shade600,
+                              letterSpacing: 0.1,
+                            ),
+                          ),
+                          Text(
+                            '${completion.toInt()}%',
+                            style: TextStyle(
+                              fontSize: valueFontSize + 1,
+                              fontWeight: FontWeight.w700,
+                              color: statusColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: isMobile ? 5 : 6),
+
+                      // Modern Progress Bar
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Stack(
+                          children: [
+                            // Background
+                            Container(
+                              height: isMobile ? 6 : 8,
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade200,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            // Progress Fill with Gradient
+                            FractionallySizedBox(
+                              widthFactor: completion / 100,
+                              child: Container(
+                                height: isMobile ? 6 : 8,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      statusColor,
+                                      statusColor.withOpacity(0.7),
+                                    ],
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: isMobile ? 6 : 8),
+
+                      // Footer Stats
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          Expanded(
+                            child: _buildStatItem(
+                              icon: Icons.check_circle_outline,
+                              label: 'Status',
+                              value: completion >= 100 ? 'Completed' : 'In Progress',
+                              color: statusColor,
+                              isMobile: isMobile,
+                              fontSize: valueFontSize,
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 16,
+                            color: Colors.grey.shade200,
+                          ),
+                          Expanded(
+                            child: _buildStatItem(
+                              icon: Icons.trending_up,
+                              label: 'Completion',
+                              value: '${completion.toInt()}%',
+                              color: statusColor,
+                              isMobile: isMobile,
+                              fontSize: valueFontSize,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildStatItem({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+    required bool isMobile,
+    required double fontSize,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: isMobile ? 10 : 12, color: color),
+            SizedBox(width: isMobile ? 2 : 3),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: isMobile ? 7 : 8,
+                  color: Colors.grey.shade600,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: isMobile ? 2 : 3),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: fontSize - 1,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 }
